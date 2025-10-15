@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Posts</title>
+
+</head>
+<body>
+
+<div class="container">
+    <h1 class="mt-4">Blog postova</h1>
+
+    <button id="new-post-btn" class="btn btn-success mb-4">Novi Post</button>
+
+    <div id="new-post-form" style="display: none;">
+        <h3>Napisite novi post</h3>
+        <form id="post-form">
+            <div class="form-group">
+                <label for="post-title">Naslov</label>
+                <input type="text" class="form-control" id="post-title" placeholder="Naslov posta" required>
+            </div>
+            <div class="form-group">
+                <label for="post-author">Autor</label>
+                <input type="text" class="form-control" id="post-author" placeholder="Ime autora" required>
+            </div>
+            <div class="form-group">
+                <label for="post-content">Sadrzaj</label>
+                <textarea class="form-control" id="post-content" placeholder="Ukucajte sadrzaj" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Potvrdi</button>
+        </form>
+    </div>
+
+    <h3 class="mt-4">Svi postovi</h3>
+    <div id="posts-list">
+
+    </div>
+</div>
+<style>
+    body {
+        margin: 20px;
+        font-family: Arial, sans-serif;
+        color: #222;
+    }
+    .container {
+        max-width: 700px;
+        margin: auto;
+    }
+    button {
+        padding: 6px 12px;
+        background-color: #2a9d8f;
+        border: none;
+        color: white;
+        cursor: pointer;
+        border-radius: 3px;
+    }
+    input[type="text"],
+    textarea {
+        width: 100%;
+        padding: 5px 7px;
+        border: 1px solid #ccc;
+        border-radius: 3px;
+        font-size: 14px;
+        box-sizing: border-box;
+        resize: vertical;
+    }
+    button:hover {
+        background-color: #21867a;
+    }
+    #comments-list p {
+        border-bottom: 1px solid #eee;
+        padding: 3px 0;
+    }
+    #comments-list p:last-child {
+        border-bottom: none;
+    }
+</style>
+<script>
+    document.getElementById("new-post-btn").addEventListener("click", function() {
+        document.getElementById("new-post-form").style.display = 'block';
+    });
+
+
+    function loadPosts() {
+        fetch('/api/posts', {
+            method: 'GET'
+        })
+            .then(response => response.json())
+            .then(posts => {
+                const postsList = document.getElementById("posts-list");
+                postsList.innerHTML = '';
+                posts.forEach(post => {
+                    const postElement = document.createElement('div');
+                    postElement.classList.add('post');
+
+                    const postTitle = document.createElement('h4');
+                    postTitle.innerText = 'Naslov: ' + post.title;
+                    postTitle.style.cursor = 'pointer';
+                    postTitle.onclick = function() {
+                        viewPost(post.id);
+                    };
+
+                    const postAuthor = document.createElement('p');
+                    postAuthor.innerText = ' Autor: ' + post.author;
+
+                    const postDate = document.createElement('p');
+
+                    const postContent = document.createElement('p');
+                    postContent.innerText = 'Sadrzaj: ' + (post.content.length > 30 ? post.content.substring(0, post.content.length * 0.8) + ' \n Opsirnije klikom na post' : post.content);
+
+
+                    postElement.appendChild(postTitle);
+                    postElement.appendChild(postAuthor);
+                    postElement.appendChild(postContent);
+
+                    postsList.appendChild(postElement);
+                });
+            })
+            .catch(error => console.log('Greska pri ucitavanju postova', error));
+    }
+
+
+    function viewPost(postId) {
+        fetch('/api/posts/' + postId, {
+            method: 'GET'
+        })
+            .then(response => response.json())
+            .then(post => {
+                const postContent = `
+                <h2>${post.title}</h2>
+                <p><strong>Autor:</strong> ${post.author}</p>
+                <p><strong>Datum:</strong> ${new Date(post.date).toLocaleDateString()}</p>
+                <p><strong>Sadrzaj:</strong></p>
+                <p>${post.content}</p>
+                <h3>Komentari</h3>
+                <div id="comments-list"></div>
+                <h4>Dodaj komentar</h4>
+                <form id="comment-form">
+                    <input type="text" id="comment-author" class="form-control mb-2" placeholder="Autor komentara">
+                    <textarea id="comment-text" class="form-control" placeholder="Napisite komentar"></textarea>
+                    <button type="submit" class="btn btn-primary mt-2">Potvrdi</button>
+                </form>
+            `;
+                document.getElementById("posts-list").innerHTML = postContent;
+                loadComments(postId);
+            });
+    }
+
+    function loadComments(postId) {
+        fetch('/api/posts/' + postId + '/comments', {
+            method: 'GET'
+        })
+            .then(response => response.json())
+            .then(comments => {
+                const commentsList = document.getElementById("comments-list");
+                commentsList.innerHTML = '';
+                comments.forEach(comment => {
+                    const commentElement = document.createElement('p');
+                    commentElement.innerHTML = `<strong>${comment.autor}:</strong> ${comment.sadrzaj}`;
+                    commentsList.appendChild(commentElement);
+                });
+
+
+                const form = document.getElementById("comment-form");
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const commentText = document.getElementById("comment-text").value;
+                    const author = document.getElementById("comment-author").value;
+
+                    fetch('/api/posts/' + postId + '/comments', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            autor: author,
+                            sadrzaj: commentText
+                        })
+                    })
+                        .then(response => response.json())
+                        .then(comment => {
+                            const commentElement = document.createElement('p');
+                            commentElement.innerHTML = `<strong>${comment.autor}:</strong> ${comment.sadrzaj}`;
+                            commentsList.appendChild(commentElement);
+                            document.getElementById("comment-text").value = '';
+                            document.getElementById("comment-author").value = '';
+                        });
+                }, );
+            });
+    }
+
+
+    document.getElementById("post-form").addEventListener('submit', function(e) {
+        e.preventDefault();
+        const title = document.getElementById('post-title').value;
+        const author = document.getElementById('post-author').value;
+        const content = document.getElementById('post-content').value;
+
+        fetch('/api/posts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ title, author, content })
+        })
+            .then(response => response.json())
+            .then(post => {
+                loadPosts();
+                document.getElementById('new-post-form').style.display = 'none';
+            });
+    });
+
+
+    loadPosts();
+</script>
+
+</body>
+</html>
